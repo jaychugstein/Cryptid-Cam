@@ -148,8 +148,8 @@ void updateBigfoot() {
   Cryptid& b = cr[BIGFOOT];
   bool c = calm();
   if (watched(BIGFOOT) && !behindTree(b.x >> 4)) { if (!c || tick & 1) b.nerve++; } else if (b.nerve) b.nerve--;   // (held still, you spook him half as fast)
-  if (b.nerve > 51 && b.sp < 16) { goTo(b, nearestTree(b.x >> 4, behindTree(b.x >> 4) ? nearestTree(b.x >> 4, -1) : -1), 0, 25); b.nerve = 0; sfx(b.x >> 4, FLEE); }   // spooked: run for the nearest tree
-  if (b.st == GO) { b.left = wd16(b.tx - b.x) < 0; if (step(b.x, b.tx, b.sp)) { b.st = !behindTree(b.x >> 4) && random(2) ? ACT : WAIT; if (b.st == ACT) sfx(b.x >> 4, ROAR); b.t = behindTree(b.x >> 4) ? random(55, 120) : random(70, 150); b.sp = 0; } }   // (out in the open he may roar)
+  if (b.nerve > 46 && b.sp < 16) { goTo(b, nearestTree(b.x >> 4, behindTree(b.x >> 4) ? nearestTree(b.x >> 4, -1) : -1), 0, 25); b.nerve = 0; sfx(b.x >> 4, FLEE); }   // spooked: run for the nearest tree
+  if (b.st == GO) { b.left = wd16(b.tx - b.x) < 0; if (step(b.x, b.tx, b.sp)) { b.st = !behindTree(b.x >> 4) && random(2) ? ACT : WAIT; if (b.st == ACT) sfx(b.x >> 4, ROAR); b.t = behindTree(b.x >> 4) ? random(61, 132) : random(70, 150); b.sp = 0; } }   // (out in the open he may roar)
   else if ((c && b.t > 1 && behindTree(b.x >> 4) && b.t--), --b.t == 0) {   // (held still, he comes out of hiding sooner,
     uint8_t r = random(c ? 3 : 4);                                         //  and doesn't go back to a tree)
     if (behindTree(b.x >> 4) && r < 2) goTo(b, (b.x >> 4) + (random(2) ? 11 : -11), 0, 5);       // peek out from behind the tree
@@ -162,11 +162,11 @@ void updateMothman() {
   static uint8_t vis; if (!(tick & 3)) vis = seen(MOTHMAN, false, 2);   // (how much of him shows: worked out every 4th frame, it's slow)
   bool c = calm();
   if (watched(MOTHMAN) && vis > 30) { if (!c || tick & 1) m.nerve++; } else if (m.nerve) m.nerve--;
-  if (m.nerve > 43 && m.sp < 16) { uint8_t c = nearestCloud(m.x >> 4); goTo(m, CLOUD_X[c], CLOUD_Y[c] - 8, 26); m.nerve = 0; sfx(m.x >> 4, FLEE); }   // spooked: dart behind a cloud
+  if (m.nerve > 39 && m.sp < 16) { uint8_t c = nearestCloud(m.x >> 4); goTo(m, CLOUD_X[c], CLOUD_Y[c] - 8, 26); m.nerve = 0; sfx(m.x >> 4, FLEE); }   // spooked: dart behind a cloud
   if (m.st == GO) {
     m.left = wd16(m.tx - m.x) < 0;
     bool ax = step(m.x, m.tx, m.sp); int16_t dy = m.ty - m.y, v = m.sp * 5 >> 3; m.y += dy > m.sp ? v : dy < -m.sp ? -v : dy;
-    if (ax && abs(m.ty - m.y) < 16) { bool perch = m.ty == (TREE_TOP - 16) << 4 && behindTree(m.x >> 4); m.st = perch ? ACT : WAIT; m.t = perch ? random(120, 260) : random(60, 130); m.sp = 0; }
+    if (ax && abs(m.ty - m.y) < 16) { bool perch = m.ty == (TREE_TOP - 16) << 4 && behindTree(m.x >> 4); m.st = perch ? ACT : WAIT; m.t = perch ? random(120, 260) : random(66, 143); m.sp = 0; }
   } else {
     if (m.st == WAIT) m.y += (tick >> 4 & 1) ? 1 : -1;   // (hovering)
     if ((c && m.t > 1 && inCloud(m.x >> 4, (m.y >> 4) + 8) && m.t--), --m.t == 0) {
@@ -191,9 +191,9 @@ void updateNessie() {
       n.x += (n.left ? -1 : 1) * (n.t & 64 ? 6 : 2);
       // she swims till she's near the far end, then dives (her humps trail 40 pixels behind her: she never turns, so
       // they never jump round, and they stay in the water)
-      if (--n.t == 0 || n.nerve > 51 || (n.left ? n.x < (LAKE0 + 30) * 16 : n.x > (LAKE1 - 30) * 16)) { n.st = SINK; n.nerve = 0; splash = 24; splX = n.x >> 4; sfx(splX, SPLASH); }   // stared at too long: she dives
+      if (--n.t == 0 || n.nerve > 46 || (n.left ? n.x < (LAKE0 + 30) * 16 : n.x > (LAKE1 - 30) * 16)) { n.st = SINK; n.nerve = 0; splash = 24; splX = n.x >> 4; sfx(splX, SPLASH); }   // stared at too long: she dives
       break;
-    case SINK: if (tick % 2 == 0 && nesRise && --nesRise == 0) { n.st = WAIT; n.t = random(90, 200); n.x = (int16_t)random(LAKE0 + 70, LAKE1 - 70) << 4; n.left = random(2); } break;   // (up somewhere else, room to swim either way)
+    case SINK: if (tick % 2 == 0 && nesRise && --nesRise == 0) { n.st = WAIT; n.t = random(99, 220); n.x = (int16_t)random(LAKE0 + 70, LAKE1 - 70) << 4; n.left = random(2); } break;   // (up somewhere else, room to swim either way)
   }
 }
 
@@ -211,9 +211,9 @@ void updateAlien() {
   Cryptid& a = cr[ALIEN];
   bool c = calm();
   if (watched(ALIEN) && !alienHid(a.x >> 4)) { if (!c || tick & 1) a.nerve++; } else if (a.nerve) a.nerve--;
-  if (a.nerve > 47 && a.sp < 16) {                       // spooked: scurry to the nearer hiding place
+  if (a.nerve > 42 && a.sp < 16) {                       // spooked: scurry to the nearer hiding place
     int16_t s = abs(wd((a.x >> 4) - SHIP_X)) < abs(wd((a.x >> 4) - ROCK_X)) ? SHIP_X + 3 : ROCK_X; goTo(a, s, 0, 26); a.nerve = 0; sfx(a.x >> 4, FLEE); }
-  if (a.st == GO) { a.left = wd16(a.tx - a.x) < 0; if (step(a.x, a.tx, a.sp)) { a.st = !alienHid(a.x >> 4) && random(2) ? ACT : WAIT; a.t = alienHid(a.x >> 4) ? random(55, 120) : random(70, 150); a.sp = 0; } }   // (out in the open it may wave)
+  if (a.st == GO) { a.left = wd16(a.tx - a.x) < 0; if (step(a.x, a.tx, a.sp)) { a.st = !alienHid(a.x >> 4) && random(2) ? ACT : WAIT; a.t = alienHid(a.x >> 4) ? random(61, 132) : random(70, 150); a.sp = 0; } }   // (out in the open it may wave)
   else if ((c && a.t > 1 && alienHid(a.x >> 4) && a.t--), --a.t == 0) {
     uint8_t r = random(c ? 3 : 4);                         // (held still, it comes out sooner and stays out)
     if (r < 3) goTo(a, random(LAKE1 + 2, ROCK_X + 14), 0, 8);   // wander about the crash site (not into the water)
@@ -346,6 +346,7 @@ void drawWorld() {
 // ---------------------------------------------------------------------------------------------------- photos
 // A photo keeps where everything was when you took it (not its pixels, which would fill the memory), and is drawn again for
 // the reveal at the end: the same world, the same moment.
+uint8_t best[4];                                            // (each cryptid's best photo so far, in %)
 struct Photo { int16_t cam, bx, mx, my, nx, ax; uint16_t t, nt; int8_t fx, fy; uint8_t rise, bst, nst, ast, mst; bool nleft, bleft; uint8_t who, pct, got; bool dbl, gotBird, gotStar; uint16_t pts; int16_t brx, stx; int8_t bry, sty, brd, std; };
 Photo ph[FILM];
 uint8_t shots;
@@ -362,6 +363,7 @@ void takePhoto() {                                         // (called after the 
   for (uint8_t i = 0; i < NCRYPT; i++) {
     uint8_t s = seen(i, true); if (s == 0) continue;
     uint16_t pts = s * s / 10 + (s >= 97 ? 800 : s >= 80 ? 200 : 0);   // (a little of it is worth little: half of it is 250, all of it 1000)
+    if (s > best[i]) best[i] = s;
     if (s >= 50) good++; if (s >= 30) p.got |= 1 << i;   // (which cryptids it's a photo of)
     p.pts += pts; if (p.who == 255 || s > p.pct) { p.who = i; p.pct = s; }
   }
@@ -378,10 +380,12 @@ enum { TITLE, INTRO, PLAY, SHOW, TOTAL };
 uint8_t scr = TITLE, showN, flash, doneT;
 uint16_t total, psum, secs, speed;                       // (secs: how long you took over your 5 photos)
 uint32_t startMs;
+uint8_t worst() { uint8_t lo = 100; for (uint8_t i = 0; i < 4; i++) if (best[i] < lo) lo = best[i]; return lo; }
+void stopClock() { if (!secs) { secs = (millis() - startMs) / 1000; if (secs > 599) secs = 599; if (!secs) secs = 1; } }
 void add(uint16_t v) { uint16_t t = total + v; total = t < total ? 65535 : t; }   // (adds up points, never rolling over)
 const uint16_t SPEED_PTS[] PROGMEM = { 1500, 1000, 600, 300, 100 };   // under 1 minute, 2, 3, 4, 5
 bool allFour; uint8_t tier;                                // the bonuses at the end: a photo of every cryptid, and all of them good
-const char TB1[] PROGMEM = "ALL 50%+"; const char TB2[] PROGMEM = "ALL 75%+"; const char TB3[] PROGMEM = "ALL PERFECT";
+const char TB1[] PROGMEM = "ALL ABOVE 50%"; const char TB2[] PROGMEM = "ALL ABOVE 75%"; const char TB3[] PROGMEM = "ALL ABOVE 85%";
 const char* const TIERS[] PROGMEM = { TB1, TB2, TB3 }; const uint16_t TIER_PTS[] PROGMEM = { 1000, 2500, 5000 };
 // what kind of photographer you are, by your total
 const char R0[] PROGMEM = "LENS CAP ON"; const char R1[] PROGMEM = "THUMB IN THE SHOT"; const char R2[] PROGMEM = "BLURRY BLOB GUY";
@@ -419,9 +423,9 @@ void drawFilm() {                                         // photos left, top ri
 void play() {
   // the viewfinder: arrows move it; pushed against the left or right edge, you look round instead
   if (shots < FILM) {
-    static uint16_t acc; static uint8_t spd;               // (from 2.25 pixels a frame, speeding up to 3.6 while you hold it)
+    static uint16_t acc; static uint8_t spd;               // (from 2.14 pixels a frame, speeding up to 3.4 while you hold it)
     if (ab.buttonsState() & (LEFT_BUTTON | RIGHT_BUTTON | UP_BUTTON | DOWN_BUTTON)) { if (spd < 15) spd++; still = 0; } else { spd = 0; if (still < 999) still++; }
-    acc += 225 + spd * 9; uint8_t v = acc / 100; acc %= 100;
+    acc += 214 + spd * 17 / 2; uint8_t v = acc / 100; acc %= 100;
     for (uint8_t k = 0; k < v; k++) {
       if (ab.pressed(LEFT_BUTTON)) { if (fx > 0) fx--; else camX = wrap(camX - 1); }
       if (ab.pressed(RIGHT_BUTTON)) { if (fx < 128 - FW) fx++; else camX = wrap(camX + 1); }
@@ -431,7 +435,7 @@ void play() {
   }
   updateWorld();
   drawWorld();
-  if (ab.justPressed(B_BUTTON) && shots < FILM && !flash) { takePhoto(); flash = 14; if (shots == FILM) { secs = (millis() - startMs) / 1000; if (secs > 599) secs = 599; } }
+  if (ab.justPressed(B_BUTTON) && shots < FILM && !flash) { takePhoto(); flash = 14; if (shots == FILM || worst() >= 30) stopClock(); }   // (the clock stops once you've got all 4, or run out of film)
   if (shots < FILM || flash) drawFrame();
   if (flash) {                                            // snap: a white flash, then the shutter shuts and opens again
     flash--;
@@ -507,10 +511,10 @@ void showPhoto() {                                        // one photo, twice th
   if (ab.justPressed(B_BUTTON)) {
     add(p.pts);
     if (++showN >= FILM) {                                // the end: bonuses for a full set of cryptids, more if every photo's good
-      uint8_t all = 0, lo = 100; for (uint8_t k = 0; k < FILM; k++) { all |= ph[k].got; if (ph[k].pct < lo) lo = ph[k].pct; }
-      allFour = all == 15; tier = !allFour ? 0 : lo >= 85 ? 3 : lo >= 75 ? 2 : lo >= 50 ? 1 : 0;
+      uint8_t lo = worst();                               // (judged on each cryptid's best photo, so the spare photo never spoils it)
+      allFour = lo >= 30; tier = !allFour ? 0 : lo >= 85 ? 3 : lo >= 75 ? 2 : lo >= 50 ? 1 : 0;
       psum = total; if (allFour) add(1500); if (tier) add(pgm_read_word(TIER_PTS + tier - 1));
-      speed = 0; if (all && lo >= 30) for (uint8_t k = 0; k < 5; k++) if (secs < (k + 1) * 60) { speed = pgm_read_word(SPEED_PTS + k); break; }   // (fast, if every photo has a cryptid in it)
+      speed = 0; if (allFour) for (uint8_t k = 0; k < 5; k++) if (secs < (k + 1) * 60) { speed = pgm_read_word(SPEED_PTS + k); break; }   // (fast, if you got all 4)
       add(speed);
       scr = TOTAL; snd.tone(523, 80, 659, 80, 784, 160);
     }
@@ -554,7 +558,7 @@ void intro() {
   if (ab.justPressed(B_BUTTON)) {
     if (talking) shown = len;
     else if (++page < 2) shown = 0;
-    else { scr = PLAY; shots = 0; doneT = 0; flash = 0; fx = 44; fy = 18; camX = 0; resetCryptids(); snd.tone(900, 40); startMs = millis(); }
+    else { scr = PLAY; shots = 0; doneT = 0; flash = 0; fx = 44; fy = 18; camX = 0; resetCryptids(); snd.tone(900, 40); startMs = millis(); secs = 0; memset(best, 0, 4); }
   }
 }
 
@@ -575,7 +579,7 @@ void loop() {
     case TOTAL:
       tiny(1, 1, PSTR("PHOTOS"), 9); tinyPts(1, psum);
       tiny(1, 8, PSTR("ALL 4 CRYPTIDS"), 14); tinyPts(8, allFour ? 1500 : 0);
-      tiny(1, 15, (const char*)pgm_read_ptr(TIERS + (tier ? tier - 1 : 0)), 11); tinyPts(15, tier ? pgm_read_word(TIER_PTS + tier - 1) : 0);
+      tiny(1, 15, (const char*)pgm_read_ptr(TIERS + (tier ? tier - 1 : 0)), 13); tinyPts(15, tier ? pgm_read_word(TIER_PTS + tier - 1) : 0);
       tiny(1, 22, PSTR("TIME"), 4); tinyNum(21, 22, secs / 60); tinyChar(25, 22, ':', WHITE); tinyNum(29, 22, secs % 60 / 10); tinyNum(33, 22, secs % 10); tinyPts(22, speed);
       ab.drawFastHLine(0, 29, 128, WHITE);
       tiny(1, 36, PSTR("TOTAL"), 5); num(127 - digits(total) * 12, 31, total, 2);

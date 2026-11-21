@@ -47,8 +47,11 @@ B (the outer button) is the main button.
 - Every photo is worth at least 10 points. A photo of nothing at all gets an insult.
 - End bonuses:
   - **All 4 cryptids** (each at least 30% in some photo): +1500
-  - …and every photo 50%+ / 75%+ / 85%+: +1000 / +2500 / +5000
-  - **Speed**, if every photo has a cryptid in it (30%+): under 1 / 2 / 3 / 4 / 5 minutes: +1500 / +1000 / +600 / +300 / +100
+  - …and each cryptid's best photo above 50% / 75% / 85%: +1000 / +2500 / +5000
+  - **Speed**, if you got all 4: under 1 / 2 / 3 / 4 / 5 minutes: +1500 / +1000 / +600 / +300 / +100.
+    The clock stops the moment you've got the 4th cryptid.
+- With 4 cryptids and 5 photos, the spare photo is a free shot: try for a better photo of your weakest
+  cryptid, two in one shot for DOUBLE, a bird or a shooting star. It can't spoil your bonuses.
 - Your total earns you a title, from **LENS CAP ON** up to **LEGEND OF THE WOODS**.
 
 ## Install
