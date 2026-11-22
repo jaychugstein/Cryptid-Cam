@@ -42,9 +42,10 @@ B (the outer button) is the main button.
 
 - Each photo is scored on how much of the cryptid you caught, pixel by pixel. Behind a tree, a cloud,
   the ship or under the water doesn't count, and nor does anything outside the frame.
-  **PEEKING** (under 50%), **GOOD** (50%+), **GREAT** (80%+), **PERFECT!** (97%+, worth 1800).
+  10 points for every 1% you caught (82% is 820, all of it is 1000).
+  **PEEKING** (under 50%), **GOOD** (50%+), **GREAT** (80%+), **PERFECT!** (97%+).
 - Two cryptids at 50%+ in one photo: **DOUBLE!** points. A bird: **+300**. A shooting star: **+500**.
-- Every photo is worth at least 10 points. A photo of nothing at all gets an insult.
+- A photo of nothing is worth nothing, and gets an insult.
 - End bonuses:
   - **All 4 cryptids** (each at least 30% in some photo): +1500
   - …and each cryptid's best photo above 50% / 75% / 85%: +1000 / +2500 / +5000
@@ -52,6 +53,8 @@ B (the outer button) is the main button.
     The clock stops the moment you've got the 4th cryptid.
 - With 4 cryptids and 5 photos, the spare photo is a free shot: try for a better photo of your weakest
   cryptid, two in one shot for DOUBLE, a bird or a shooting star. It can't spoil your bonuses.
+- At the end, the first page lists all 5 photos: who's in each, how much of them, and its points.
+  The second page lists each bonus: its points, or why you missed it.
 - Your total earns you a title, from **LENS CAP ON** up to **LEGEND OF THE WOODS**.
 
 ## Install

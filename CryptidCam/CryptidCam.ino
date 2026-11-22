@@ -2,8 +2,8 @@
 // You're in a wilderness at night that wraps all the way round: woods, a lake, a crashed flying saucer still smoking, and
 // the sky above. Bigfoot creeps between the pine trees, Nessie surfaces in the lake, an alien hides round its wrecked ship,
 // Mothman flits between the clouds, and they all hide when you stare at them too long. Move the viewfinder with the arrows (push it against the edge of the screen to look round), press B to take a
-// photo. You have 5 photos. Then each one is shown back to you and scored by how much of the cryptid it caught: hidden
-// behind a tree is nothing, half out is some points, right out in the open is the most.
+// photo. You have 5 photos. Then each one is shown back to you and scored by how much of the cryptid it caught: 10 points
+// for every 1% of it (behind a tree is nothing, all of it is 1000). A photo of nothing is worth nothing.
 #include <Arduboy2.h>
 #include <ArduboyTones.h>
 #include "art.h"
@@ -362,15 +362,14 @@ void takePhoto() {                                         // (called after the 
   p.who = 255; p.pct = 0; p.pts = 0; p.got = 0; uint8_t good = 0;
   for (uint8_t i = 0; i < NCRYPT; i++) {
     uint8_t s = seen(i, true); if (s == 0) continue;
-    uint16_t pts = s * s / 10 + (s >= 97 ? 800 : s >= 80 ? 200 : 0);   // (a little of it is worth little: half of it is 250, all of it 1000)
     if (s > best[i]) best[i] = s;
     if (s >= 50) good++; if (s >= 30) p.got |= 1 << i;   // (which cryptids it's a photo of)
-    p.pts += pts; if (p.who == 255 || s > p.pct) { p.who = i; p.pct = s; }
+    if (p.who == 255 || s > p.pct) { p.who = i; p.pct = s; }
   }
+  p.pts = p.pct * 10;                                       // (simple: 10 points for every 1% of the cryptid you caught, so 82% is 820)
   p.dbl = good >= 2; if (p.dbl) p.pts *= 2;
   { int16_t bx = bird.x >> 4, by = (bird.y >> 4) + 2; p.gotBird = !(p.got >> MOTHMAN & 1) && bird.dir && inFrame(bx + 1, by) && inFrame(bx + 5, by) && !inCloud(bx + 3, by); } if (p.gotBird) p.pts += 300;   // bonus sights
   p.gotStar = star.dir && inFrame(star.x >> 4, star.y >> 4); if (p.gotStar) p.pts += 500;
-  if (p.pts < 10) p.pts = 10;                              // (every photo's worth something, even of nothing)
   shots++;
   snd.tones(SHUTTER);
 }
@@ -378,14 +377,14 @@ void takePhoto() {                                         // (called after the 
 // ---------------------------------------------------------------------------------------------------- screens
 enum { TITLE, INTRO, PLAY, SHOW, TOTAL };
 uint8_t scr = TITLE, showN, flash, doneT;
-uint16_t total, psum, secs, speed;                       // (secs: how long you took over your 5 photos)
+uint16_t total, psum, secs, speed; uint8_t page, shown;                       // (secs: how long you took over your 5 photos)
 uint32_t startMs;
 uint8_t worst() { uint8_t lo = 100; for (uint8_t i = 0; i < 4; i++) if (best[i] < lo) lo = best[i]; return lo; }
 void stopClock() { if (!secs) { secs = (millis() - startMs) / 1000; if (secs > 599) secs = 599; if (!secs) secs = 1; } }
 void add(uint16_t v) { uint16_t t = total + v; total = t < total ? 65535 : t; }   // (adds up points, never rolling over)
 const uint16_t SPEED_PTS[] PROGMEM = { 1500, 1000, 600, 300, 100 };   // under 1 minute, 2, 3, 4, 5
 bool allFour; uint8_t tier;                                // the bonuses at the end: a photo of every cryptid, and all of them good
-const char TB1[] PROGMEM = "ALL ABOVE 50%"; const char TB2[] PROGMEM = "ALL ABOVE 75%"; const char TB3[] PROGMEM = "ALL ABOVE 85%";
+const char TB1[] PROGMEM = "ALL 4 OVER 50%"; const char TB2[] PROGMEM = "ALL 4 OVER 75%"; const char TB3[] PROGMEM = "ALL 4 OVER 85%";
 const char* const TIERS[] PROGMEM = { TB1, TB2, TB3 }; const uint16_t TIER_PTS[] PROGMEM = { 1000, 2500, 5000 };
 // what kind of photographer you are, by your total
 const char R0[] PROGMEM = "LENS CAP ON"; const char R1[] PROGMEM = "THUMB IN THE SHOT"; const char R2[] PROGMEM = "BLURRY BLOB GUY";
@@ -465,7 +464,7 @@ void tiny(uint8_t x, uint8_t y, const char* s, uint8_t n, uint8_t colour = WHITE
 uint8_t digits(uint16_t n) { uint8_t d = 1; while (n >= 10) { n /= 10; d++; } return d; }
 void tinyNum(uint8_t x, uint8_t y, uint16_t n) { for (uint8_t d = digits(n); d--; ) { tinyChar(x + d * 4, y, '0' + n % 10, WHITE); n /= 10; } }
 void tinyPts(uint8_t y, uint16_t pts) {                    // points at the right edge: +1500, or a dash for none
-  if (!pts) { tinyChar(123, y, '-', WHITE); return; }
+  if (!pts) { tinyChar(124, y, '0', WHITE); return; }   // (nothing scores 0)
   uint8_t x = 127 - (digits(pts) + 1) * 4; tinyChar(x, y, '+', WHITE); tinyNum(x + 4, y, pts);
 }
 uint8_t tinyLen(const char* s) { return strlen_P(s) * 4 - 1; }
@@ -507,7 +506,7 @@ void showPhoto() {                                        // one photo, twice th
     uint8_t w = digits(p.pct) * 12 + 4, x = 106 - w / 2; num(x, 22, p.pct, 2); tinyChar(x + w - 4, 31, '%', WHITE);
     const char* g = p.pct >= 97 ? PSTR("PERFECT!") : p.pct >= 80 ? PSTR("GREAT") : p.pct >= 50 ? PSTR("GOOD") : PSTR("PEEKING"); tiny(106 - tinyLen(g) / 2, 39, g, 9);
   }
-  int16_t e = 106 - (digits(p.pts) + 1) * 3; letter(e, 55, '+', 1); num(e, 55, p.pts);
+  int16_t e = 106 - (digits(p.pts) + (p.pts ? 1 : 0)) * 3; if (p.pts) letter(e, 55, '+', 1); num(e, 55, p.pts);
   if (ab.justPressed(B_BUTTON)) {
     add(p.pts);
     if (++showN >= FILM) {                                // the end: bonuses for a full set of cryptids, more if every photo's good
@@ -516,13 +515,12 @@ void showPhoto() {                                        // one photo, twice th
       psum = total; if (allFour) add(1500); if (tier) add(pgm_read_word(TIER_PTS + tier - 1));
       speed = 0; if (allFour) for (uint8_t k = 0; k < 5; k++) if (secs < (k + 1) * 60) { speed = pgm_read_word(SPEED_PTS + k); break; }   // (fast, if you got all 4)
       add(speed);
-      scr = TOTAL; snd.tone(523, 80, 659, 80, 784, 160);
+      scr = TOTAL; page = 0; snd.tone(523, 80, 659, 80, 784, 160);
     }
     else snd.tone(p.pct >= 97 ? 1300 : 900, 40, 1500, 60);
   }
 }
 
-uint8_t page, shown;
 void outlined(int8_t x, int8_t y, const uint8_t* bm) {   // a picture in white, with a black edge round it
   for (uint8_t d = 0; d < 9; d++) Sprites::drawErase(x + d % 3 - 1, y + d / 3 - 1, bm, 0);
   Sprites::drawSelfMasked(x, y, bm, 0);
@@ -577,15 +575,35 @@ void loop() {
     case PLAY: play(); break;
     case SHOW: showPhoto(); break;
     case TOTAL:
-      tiny(1, 1, PSTR("PHOTOS"), 9); tinyPts(1, psum);
-      tiny(1, 8, PSTR("ALL 4 CRYPTIDS"), 14); tinyPts(8, allFour ? 1500 : 0);
-      tiny(1, 15, (const char*)pgm_read_ptr(TIERS + (tier ? tier - 1 : 0)), 13); tinyPts(15, tier ? pgm_read_word(TIER_PTS + tier - 1) : 0);
-      tiny(1, 22, PSTR("TIME"), 4); tinyNum(21, 22, secs / 60); tinyChar(25, 22, ':', WHITE); tinyNum(29, 22, secs % 60 / 10); tinyNum(33, 22, secs % 10); tinyPts(22, speed);
-      ab.drawFastHLine(0, 29, 128, WHITE);
-      tiny(1, 36, PSTR("TOTAL"), 5); num(127 - digits(total) * 12, 31, total, 2);
-      { uint8_t r = 0; while (r < 7 && total >= pgm_read_word(RANK_AT + r)) r++; centred(47, (const char*)pgm_read_ptr(RANKS + r)); }   // what kind of photographer you are
-      if (tick & 32) pressB(47, 55);
-      if (ab.justPressed(B_BUTTON)) { scr = TITLE; snd.tone(900, 40); }
+      if (page == 0) {                                     // page 1: each photo, who's in it and what it scored
+        tiny(1, 1, PSTR("YOUR 5 PHOTOS"), 13); ab.drawFastHLine(0, 7, 128, WHITE);
+        for (uint8_t i = 0; i < FILM; i++) {
+          Photo& p = ph[i]; uint8_t y = 10 + i * 7; tinyNum(1, y, i + 1);
+          if (p.who != 255) { const char* n = (const char*)pgm_read_ptr(NAMES + p.who); tiny(8, y, n, 9); tinyNum(40, y, p.pct); tinyChar(40 + digits(p.pct) * 4, y, '%', WHITE); }
+          else tiny(8, y, p.gotBird ? PSTR("A BIRD") : p.gotStar ? PSTR("A SHOOTING STAR") : PSTR("NOTHING"), 15);
+          if (p.dbl) tiny(58, y, PSTR("2 IN ONE!"), 9);
+          tinyPts(y, p.pts);
+        }
+        ab.drawFastHLine(0, 46, 128, WHITE); tiny(1, 49, PSTR("PHOTO POINTS"), 12); tinyPts(49, psum);
+        if (tick & 32) pressB(47, 56);
+        if (ab.justPressed(B_BUTTON)) { page = 1; snd.tone(900, 40); }
+        break;
+      }
+      {                                                    // page 2: the bonuses, each saying what you got or why not
+        tiny(1, 1, PSTR("BONUSES"), 7); ab.drawFastHLine(0, 7, 128, WHITE);
+        uint8_t have = 0; for (uint8_t i = 0; i < 4; i++) if (best[i] >= 30) have++;
+        tiny(1, 10, PSTR("SNAP ALL 4 CRYPTIDS"), 19);
+        if (allFour) tinyPts(10, 1500); else { tiny(105, 10, PSTR("GOT"), 3); tinyNum(121, 10, have); }
+        tiny(1, 17, (const char*)pgm_read_ptr(TIERS + (tier ? tier - 1 : 0)), 14);
+        if (tier) tinyPts(17, pgm_read_word(TIER_PTS + tier - 1)); else tiny(119, 17, PSTR("NO"), 2);
+        tiny(1, 24, PSTR("SPEED"), 5); tinyNum(25, 24, secs / 60); tinyChar(29, 24, ':', WHITE); tinyNum(33, 24, secs % 60 / 10); tinyNum(37, 24, secs % 10);
+        if (speed) tinyPts(24, speed); else tiny(allFour ? 119 : 85, 24, allFour ? PSTR("NO") : PSTR("NEEDS ALL 4"), 11);
+        ab.drawFastHLine(0, 30, 128, WHITE);
+        tiny(1, 37, PSTR("TOTAL"), 5); num(127 - digits(total) * 12, 32, total, 2);
+        { uint8_t r = 0; while (r < 7 && total >= pgm_read_word(RANK_AT + r)) r++; centred(47, (const char*)pgm_read_ptr(RANKS + r)); }   // what kind of photographer you are
+        if (tick & 32) pressB(47, 55);
+        if (ab.justPressed(B_BUTTON)) { scr = TITLE; snd.tone(900, 40); }
+      }
       break;
   }
 #ifdef FPSDBG
