@@ -314,6 +314,19 @@ def ship_rows():
         img[y, x] = False                                 # (a crack across the dome)
     return [''.join('X' if img[y, x] else ('o' if m[y, x] else '.') for x in range(W)) for y in range(H)]
 
+
+def ufo_rows(fr):
+    # the same saucer, flying level (before it came down): a dark glass dome with a glint, the lit top of the hull with
+    # portholes, the dark seam round the rim with lights that chase round it (fr picks which are lit), and the underside
+    # in shadow (half dots) with a glowing ring at the bottom
+    half = [".........XXXXX", ".......XXooooo", "......Xooooooo", ".....Xoooooooo", "...XXXXXXXXXXX",
+            ".XXXXoXXXXoXXX", "XXXXXXXXXXXXXX", "oooooooooooooo", ".XoXoXoXoXoXoX", "...oXoXoXoXoXo", "......XXXXXXXX"]
+    rows = [list(h + h[::-1]) for h in half]
+    rows[2][8] = rows[3][7] = 'X'                         # (the glint, top left of the dome)
+    for x in range(1, 27):
+        if (x + fr * 2) % 4 == 1: rows[7][x] = 'X'        # (rim lights)
+    return [''.join(r) for r in rows]
+
 # ---------------------------------------------------------------- the title: chunky 3D block letters, and a film camera
 LET = {
 'C': """
@@ -465,11 +478,6 @@ def camera_rows():
     return [''.join('X' if v else ('o' if o else '.') for v, o in zip(r, q)) for r, q in zip(a, solid)]
 
 # ---------------------------------------------------------------- scenery, pre-shaded so it draws fast
-def shade(lv, x, y):                                      # (the same greys as shade() in the game)
-    q = (x + 2 * y) & 3
-    return lv >= 4 or (lv == 3 and q != 0) or (lv == 2 and (x + y) & 1 == 0) or (lv == 1 and q == 0)
-def rows_of(img, m): return [''.join('X' if img(x, y) else ('o' if m(x, y) else '.') for x in range(W_)) for y in range(H_)]
-
 TIER = [(0, 11, 1, 7), (9, 23, 2, 11), (21, 36, 6, 15)]
 def treeHalf(r):                                          # (exactly as in the game: the tree is drawn and hides with this)
     if r < 0 or r > 40: return -1
@@ -563,61 +571,106 @@ XX..X..XX
 XXX...XXX
 XXXXXXXXX"""
 
+# Agent Sculder, popping up out of a hole in the ground like a groundhog (hidden in every case: catch him for a spare photo)
+SCULDER = """
+...XXXXX...
+..XXXXXXX..
+.XXXXXXXXX.
+XooooXooooX
+.XoooXoooX.
+.XXXXXXXXX.
+..XXXXXXX..
+....XXX....
+.XXXXoXXXX.
+XoXXXoXXXoX
+XooXXoXXooX"""
+DIRT = """
+.XXX.............XXX.
+XXXXX...........XXXXX"""   # (the dirt heaped either side of his hole)
+
 def grid(s):
     rows = s.strip('\n').split('\n'); w = max(map(len, rows))
     return [r.ljust(w, '.') for r in rows]
 
-def bitmap(rows, keep):
-    h = len(rows); w = len(rows[0]); out = []
-    for band in range((h + 7) // 8):
-        for x in range(w):
-            b = 0
-            for k in range(8):
-                y = band * 8 + k
-                if y < h and rows[y][x] in keep: b |= 1 << k
-            out.append(b)
-    return w, h, out
-
-def emit_img(name, rows, f):                              # (just the white: drawn with a black halo round it)
-    w, h, img = bitmap(rows, 'X')
-    f.write('const uint8_t %s[] PROGMEM = {   // %dx%d\n  ' % (name, w, h)); f.write(', '.join('0x%02x' % b for b in img) + ' };\n')
-
-def emit_plain(name, rows, f):                          # (white only, with its size in front: drawn outlined, or overwriting)
-    w, h, img = bitmap(rows, 'X')
-    f.write('const uint8_t %s[] PROGMEM = { %d, %d,\n  ' % (name, w, h)); f.write(', '.join('0x%02x' % b for b in img) + ' };\n')
-
-def emit(name, rows, f):
-    # A picture with a black edge round it: padded by a pixel all round, its mask (every solid pixel) grown by a pixel, so it
-    # draws with Sprites::drawExternalMask (fast). The image gets the width and height in front, as Sprites wants.
-    w = len(rows[0]) + 2; rows = ['.' * w] + ['.' + r + '.' for r in rows] + ['.' * w]; h = len(rows)
+here = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(here, '..', 'CryptidCam')
+# Everything that's drawn goes onto the FX chip (Arduboy FX: there's room there for as much art as we like). Only the masks
+# of the things that hide, or get photographed, also stay in the game itself, for checking pixel by pixel what's in a photo.
+def padded(rows):                                         # a picture with a pixel of black edge all round it: (white, solid)
+    w = len(rows[0]) + 2; rows = ['.' * w] + ['.' + r + '.' for r in rows] + ['.' * w]
     solid = np.array([[c in 'Xo' for c in r] for r in rows]); grown = nd.binary_dilation(solid, np.ones((3, 3), bool))
-    m = [''.join('X' if v else '.' for v in r) for r in grown]
-    _, _, img = bitmap(rows, 'X'); _, _, msk = bitmap(m, 'X')
-    f.write('const uint8_t %s[] PROGMEM = { %d, %d,   // %dx%d with its edge\n  ' % (name, w, h, w, h)); f.write(', '.join('0x%02x' % b for b in img) + ' };\n')
-    f.write('const uint8_t %s_MASK[] PROGMEM = {\n  ' % name); f.write(', '.join('0x%02x' % b for b in msk) + ' };\n')
+    return np.array([[c == 'X' for c in r] for r in rows]), grown
+def plain(rows): return np.array([[c == 'X' for c in r] for r in rows]), None
+def fxbitmap(frames):                                     # frames of (white, solid or None) -> an FX bitmap (masked if solid)
+    H, W = frames[0][0].shape; out = bytearray([W >> 8, W & 255, H >> 8, H & 255])
+    for white, sol in frames:
+        for p in range((H + 7) // 8):
+            for x in range(W):
+                rows = [p * 8 + k for k in range(8)]
+                out.append(sum(int(r < H and white[r, x]) << k for k, r in enumerate(rows)))
+                if sol is not None: out.append(sum(int(r < H and sol[r, x]) << k for k, r in enumerate(rows)))
+    return bytes(out)
+def maskC(name, sol, f):                                  # a mask for the game itself, in drawBitmap's byte order
+    H, W = sol.shape; b = [sum(int(p * 8 + k < H and sol[p * 8 + k, x]) << k for k in range(8)) for p in range((H + 7) // 8) for x in range(W)]
+    f.write('const uint8_t %s_MASK[] PROGMEM = {   // %dx%d\n  ' % (name, W, H) + ', '.join('0x%02x' % v for v in b) + ' };\n')
+def flipped(fr): return fr[0][:, ::-1], fr[1][:, ::-1]
 
-def emit_old(name, rows, f):
-    w, h, img = bitmap(rows, 'X'); _, _, msk = bitmap(rows, 'Xo')
-    for suffix, data in (('', img), ('_MASK', msk)):
-        f.write('const uint8_t %s%s[] PROGMEM = {   // %dx%d\n  ' % (name, suffix, w, h))
-        f.write(', '.join('0x%02x' % b for b in data) + ' };\n')
+BF = [padded(grid(s)) for s in BIGFOOT]
+MO = [padded([r.replace('X', '#').replace('o', 'X').replace('#', 'o') for r in grid(s)]) for s in MOTHMAN]   # (white, black edge, black eyes and seams)
+NE = padded(grid(NESSIE)); AL = [padded(grid(a)) for a in ALIEN]; UF = [padded(ufo_rows(i)) for i in range(2)]
+import cactus as _cactus
+CA = tuple(np.pad(a, 1) for a in _cactus.cactus()); CA = (CA[0], nd.binary_dilation(CA[1], np.ones((3, 3), bool)))   # (with its black edge)
+TR = padded(tree_rows()); CL = padded(cloud_rows()); SH = padded(ship_rows()); RO = padded(rock_rows())
+with open(os.path.join(OUT, 'art.h'), 'w') as f:
+    f.write('// made by art/make_art.py: do not edit by hand. The masks of everything that hides or gets photographed (the pictures\n// themselves are on the FX chip, see fxdata.h)\n#pragma once\n')
+    for i, fr in enumerate(BF): maskC('BIGFOOT%d' % i, fr[1], f)
+    for i, fr in enumerate(MO): maskC('MOTH%d' % i, fr[1], f)
+    maskC('NESSIE_P', NE[1], f)
+    for i, fr in enumerate(AL): maskC('ALIEN%d' % i, fr[1], f)
+    for i, fr in enumerate(UF): maskC('UFO%d' % i, fr[1], f)
+    maskC('TREE', TR[1], f); maskC('CACTUS', CA[1], f); maskC('CLOUD', CL[1], f); maskC('SHIP', SH[1], f); maskC('ROCK', RO[1], f)
 
-def mirror(rows): return [r[::-1] for r in rows]
-
-here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, '..', 'CryptidCam', 'art.h'), 'w') as f:
-    f.write('// made by art/make_art.py: do not edit by hand\n#pragma once\n')
-    for i, s in enumerate(BIGFOOT): emit('BIGFOOT%d' % i, grid(s), f)
-    for i, s in enumerate(MOTHMAN): emit('MOTH%d' % i, [r.replace('X', '#').replace('o', 'X').replace('#', 'o') for r in grid(s)], f)   # (drawn white, with a black edge, black eyes and black seams)
-    emit('NESSIE_P', grid(NESSIE), f)   # (facing left: flipped by the game to face right)
-    emit('HUMP', grid(HUMP), f)
-    for i, a in enumerate(ALIEN): emit('ALIEN%d' % i, grid(a), f)
-    emit('SHIP', ship_rows(), f)
-    for i, b in enumerate(BIRD): emit('BIRD%d' % i, grid(b), f)
-    emit_plain('T_CRYPTID', word3d('CRYPTID'), f); emit_plain('T_CAM', word3d('CAM'), f); emit_plain('T_CAMERA', camera_rows(), f)
-    import agent
-    d = agent.agent_rle(); f.write('const uint8_t AGENT[] PROGMEM = {   // 48x64, packed\n  ' + ', '.join('0x%02x' % b for b in d) + ' };\n')
-    emit('ICON', grid(ICON), f); emit('MOON', moon_rows(), f); emit_plain('ABUTTON', grid(ABUTTON), f); emit_plain('BBUTTON', grid(BBUTTON), f); emit_plain('SPK_ON', grid(SPEAKER[0]), f); emit_plain('SPK_OFF', grid(SPEAKER[1]), f)
-    emit('TREE', tree_rows(), f); emit('CLOUD', cloud_rows(), f); emit('ROCK', rock_rows(), f)
-    for r in range(1, 6): emit('PUFF%d' % r, puff_rows(r), f)
-print('art.h written')
+def title():                                              # the title: CRYPTID CAM in 3D letters and the film camera, each with a black edge, as one masked picture
+    img = np.zeros((64, 128), bool); sol = np.zeros((64, 128), bool)
+    def put(rows, x0, y0):
+        a = np.array([[c == 'X' for c in r] for r in rows]); h, w = a.shape
+        img[y0:y0 + h, x0:x0 + w] |= a
+        sol[y0 - 1:y0 + h + 1, x0 - 1:x0 + w + 1] |= nd.binary_dilation(np.pad(a, 1), np.ones((3, 3), bool))
+    sol[29:47, 19:57] = True                              # (the camera's body is solid black)
+    put(word3d('CRYPTID'), 19, 4); put(camera_rows(), 19, 21); put(word3d('CAM'), 65, 28)
+    return img, sol
+import agent, speech
+AG = np.array([[agent.im.getpixel((x, y)) for x in range(48)] for y in range(64)], bool)
+def text():                                               # Sculder's bubbles, 96 bytes each
+    out = bytearray()
+    for t in speech.SPEECH: b = t.encode(); assert len(b) < 96, t; out += b.ljust(96, b'\0')
+    return bytes(out)
+PUFFS = [padded(puff_rows(r)) for r in range(1, 6)]
+parts = [('FX_BIGFOOT', fxbitmap(BF + [flipped(fr) for fr in BF]), 'Bigfoot: standing, walking 1, roaring, walking 2, 3; then the same facing left'),
+         ('FX_MOTH', fxbitmap(MO), 'Mothman: wings up, wings down, perched'),
+         ('FX_NESSIE', fxbitmap([NE, flipped(NE)]), 'Nessie, facing left, then right'),
+         ('FX_HUMP', fxbitmap([padded(grid(HUMP))]), "one of Nessie's humps"),
+         ('FX_ALIEN', fxbitmap(AL), 'the alien: standing, walking, waving'),
+         ('FX_UFO', fxbitmap(UF), 'the UFO, its rim lights in 2 places'),
+         ('FX_SHIP', fxbitmap([SH]), 'the crashed saucer'),
+         ('FX_BIRD', fxbitmap([padded(grid(b)) for b in BIRD]), 'the bird, wings up and down'),
+         ('FX_TREE', fxbitmap([TR]), 'a pine tree'), ('FX_CACTUS', fxbitmap([CA]), 'a cactus (the crash site\'s "trees")'), ('FX_CLOUD', fxbitmap([CL]), 'a cloud'), ('FX_ROCK', fxbitmap([RO]), 'a boulder'),
+         ('FX_MOON', fxbitmap([padded(moon_rows())]), 'the moon'), ('FX_ICON', fxbitmap([padded(grid(ICON))]), 'the little camera by the photo count'),
+         ('FX_SCULDER', fxbitmap([padded(grid(SCULDER))]), 'Sculder in his hole'), ('FX_DIRT', fxbitmap([padded(grid(DIRT))]), 'the dirt round his hole')]
+parts += [('FX_PUFF%d' % (i + 1), fxbitmap([p]), 'smoke, size %d' % (i + 1)) for i, p in enumerate(PUFFS)]
+parts += [('FX_ABUTTON', fxbitmap([plain(grid(ABUTTON))]), 'A, in a circle'), ('FX_BBUTTON', fxbitmap([plain(grid(BBUTTON))]), 'B, in a circle'),
+          ('FX_SPEAKER', fxbitmap([plain(grid(SPEAKER[0])), plain(grid(SPEAKER[1]))]), 'the speaker: on, off'),
+          ('FX_TITLE', fxbitmap([title()]), 'the title (masked, over the hills)'),
+          ('FX_AGENT', fxbitmap([(AG, None)]), 'Agent Sculder, 48x64'),
+          ('FX_TEXT', text(), "Sculder's bubbles, 96 bytes each (see art/speech.py)")]
+data = bytearray(); hdr = []
+for name, blob, note in parts:
+    hdr.append('constexpr uint24_t %-11s = 0x%06X;   // %s' % (name, len(data), note)); data += blob
+while len(data) % 256: data.append(0xFF)
+dpage = 0x10000 - (len(data) + 4096) // 256; spage = 0x10000 - 16
+os.makedirs(os.path.join(OUT, 'fxdata'), exist_ok=True)
+open(os.path.join(OUT, 'fxdata', 'fxdata-data.bin'), 'wb').write(data)
+open(os.path.join(OUT, 'fxdata', 'fxdata-save.bin'), 'wb').write(b'\xff' * 4096)
+open(os.path.join(OUT, 'fxdata', 'fxdata.bin'), 'wb').write(bytes(data) + b'\xff' * 4096)
+open(os.path.join(OUT, 'fxdata.h'), 'w').write('// made by art/make_art.py: do not edit by hand\n#pragma once\n#include <ArduboyFX.h>\n'
+    'constexpr uint16_t FX_DATA_PAGE = 0x%04X;   // %d bytes of FX data\nconstexpr uint16_t FX_SAVE_PAGE = 0x%04X;   // a 4K block for the best score\n' % (dpage, len(data), spage) + '\n'.join(hdr) + '\n')
+print('art.h, fxdata.h and fxdata/ written: %d bytes of FX data' % len(data))

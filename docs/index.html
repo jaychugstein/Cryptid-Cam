@@ -78,7 +78,7 @@ kbd{font-family:var(--mono);font-size:12px;color:var(--ink);border:1px solid var
   <div><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> arrows</div>
   <div><kbd>Z</kbd> inner button &nbsp; <kbd>X</kbd> outer button</div>
 </div>
-<p class="note">A cryptid photo safari in a wilderness at night that wraps all the way round. Bigfoot creeps between the pine trees, Nessie surfaces in the lake, an alien hides round its crashed, smoking flying saucer, and Mothman flits between the clouds. They all hide if you stare at them too long, but hold the camera still and they get braver. Arrows move the viewfinder; push it against the left or right edge to look round. B takes a photo. You have 5. Then each photo is shown back to you and scored on how much of the cryptid you caught: behind a tree is nothing, half out gets some points, right out in the open gets the most. Catch the bird that flaps across the sky now and then (+300) or a shooting star (+500) for bonus points. Tap the screen once if you don't hear sound.</p>
+<p class="note">A cryptid photo safari in three cases. Agent Sculder of the FBI sends you after Bigfoot and a UFO in the pine woods, Nessie and Mothman at a misty lake, and the alien at a smoking desert crash site, with fewer photos every case: 3, then 2, then 1. Get at least half of every cryptid in a photo to crack the case. They all hide if you stare too long, but hold the camera still and they get braver. Arrows move the viewfinder; push it against the left or right edge to look round. B takes a photo. Sculder is hiding in every case too: catch him popping out of his hole for a bonus photo. Tap the screen once if you don't hear sound.</p>
 
 <script>
 var Module={canvas:document.getElementById('canvas')};
@@ -104,7 +104,8 @@ function loadFile(name,data){var p=Module._malloc(data.length);Module.HEAPU8.set
 Module.onRuntimeInitialized=function(){
   try{Module.ccall('setparam','number',['string','string'],['v','200']);}catch(e){}   // full volume (the emulator starts at half)
   try{Module.ccall('setparam','number',['string','string'],['c','0']);}catch(e){}     // no grey banding from the emulator's screen-brightness simulation
-  Promise.all([fetch('game.hex',{cache:'no-store'}).then(function(r){return r.arrayBuffer();}).then(function(b){return ['game.hex',new Uint8Array(b)];})])
+  Promise.all([fetch('game.hex',{cache:'no-store'}).then(function(r){return r.arrayBuffer();}).then(function(b){return ['game.hex',new Uint8Array(b)];}),
+    fetch('fxdata.bin',{cache:'no-store'}).then(function(r){return r.arrayBuffer();}).then(function(b){return ['fxdata.bin',new Uint8Array(b)];})])
   .then(function(files){files.forEach(function(f){loadFile(f[0],f[1]);});document.getElementById('load').hidden=true;Module.canvas.focus();})
   .catch(function(){document.getElementById('load').textContent='COULD NOT LOAD GAME FILES';});
 };
